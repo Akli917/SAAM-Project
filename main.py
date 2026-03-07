@@ -1,13 +1,19 @@
-print("Ah batard tu fumes")
-
-print("wesh samiiiii")
-
-# Bon place au travail ! En vrai ça date j'ai pas codé ça va être la folie
-
-# main.py
 from lib.data_util import clean_all
 
-data_folder = "data"
-df_static, df_CO2, df_rev, df_prices = clean_all(data_folder)
+def main():
+    print("🚀 Début nettoyage des données Partie 1")
+    df_static, df_CO2, df_rev, df_prices = clean_all()
+    print("✅ Nettoyage terminé, fichiers sauvegardés dans Data_2026/cleaned/")
+    
+    # Vérification rapide
+    print("\nExemple de Static_clean.csv :")
+    print(df_static.head())
+    print("\nExemple de CO2_clean.csv :")
+    print(df_CO2.iloc[:5, :5])
+    print("\nExemple de Revenue_clean.csv :")
+    print(df_rev.iloc[:5, :5])
+    print("\nExemple de Prices_clean.csv :")
+    print(df_prices.iloc[:5, :5])
 
-print("Données nettoyées et sauvegardées dans data/cleaned/")
+if __name__ == "__main__":
+    main()
