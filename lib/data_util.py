@@ -1,150 +1,98 @@
-# lib/data_util.py
-
 import pandas as pd
 import os
+import numpy as np
 
-DATA_DIR = "Data_2026"  # dossier où sont stockées toutes les données
+DATA_DIR = "Data_2026"
 
-# --------------------------
-# Fonction utilitaire pour forcer les colonnes en float
-# --------------------------
-def force_numeric(df):
-    """
-    Convertit toutes les colonnes numériques en float.
-    Nécessaire pour éviter les TypeError lors des opérations (ex: addition Scope1+Scope2)
-    """
-    return df.apply(pd.to_numeric, errors='coerce')
-
-
-# --------------------------
-# Chargement du fichier Static
-# --------------------------
-def load_static(region="North America"):
-    """
-    Charge le fichier Static et filtre selon la région assignée.
-    """
+def load_static(region="AMER"):
     path = os.path.join(DATA_DIR, "Static_2025.xlsx")
-    df_static = pd.read_excel(path)
-    # On garde seulement la zone géographique de notre groupe
-    df_static = df_static[df_static['Region'] == region]
-    return df_static
+    df = pd.read_excel(path)
+    df.columns = df.columns.str.strip()
+    
+    initial_count = len(df)
+    df = df[df['Region'] == region]
+    
+    print(f"📊 [Filtre Région] : {initial_count} total -> {len(df)} dans '{region}'")
+    return df.set_index('ISIN')
 
-
-# --------------------------
-# Chargement et nettoyage des données CO2 Scope1 + Scope2
-# --------------------------
 def load_CO2():
-    """
-    Charge Scope1 et Scope2, les additionne, et forward-fill les NaN.
-    Convertit tout en float.
-    """
-    path1 = os.path.join(DATA_DIR, "DS_CO2_SCOPE_1_Y_2025.xlsx")
-    path2 = os.path.join(DATA_DIR, "DS_CO2_SCOPE_2_Y_2025.xlsx")
+    s1 = pd.read_excel(os.path.join(DATA_DIR, "DS_CO2_SCOPE_1_Y_2025.xlsx"), index_col='ISIN')
+    s2 = pd.read_excel(os.path.join(DATA_DIR, "DS_CO2_SCOPE_2_Y_2025.xlsx"), index_col='ISIN')
+    s1 = s1.select_dtypes(include=[np.number])
+    s2 = s2.select_dtypes(include=[np.number])
     
-    scope1 = pd.read_excel(path1, index_col=0)
-    scope2 = pd.read_excel(path2, index_col=0)
-    
-    # Conversion en float
-    scope1 = force_numeric(scope1)
-    scope2 = force_numeric(scope2)
-    
-    # Addition Scope1 + Scope2 (fill missing with 0)
-    df_CO2 = scope1.add(scope2, fill_value=0)
-    
-    # Forward-fill pour les missing values dans le temps (entre 2 années)
-    df_CO2 = df_CO2.ffill(axis=1)
-    
-    return df_CO2
+    df_CO2 = s1.add(s2, fill_value=0)
+    # Règle : utiliser la valeur précédente si manquant [cite: 47]
+    return df_CO2.ffill(axis=1)
 
-
-# --------------------------
-# Chargement et nettoyage des Revenues
-# --------------------------
 def load_rev():
-    """
-    Charge le fichier Revenues (en milliers USD), convertit en millions USD et forward-fill.
-    """
-    path = os.path.join(DATA_DIR, "DS_REV_Y_2025.xlsx")
-    rev = pd.read_excel(path, index_col=0)
-    
-    rev = force_numeric(rev)
-    rev = (rev / 1000).ffill(axis=1)  # milliers → millions, forward-fill
-    
-    return rev
+    df = pd.read_excel(os.path.join(DATA_DIR, "DS_REV_Y_2025.xlsx"), index_col='ISIN')
+    df = df.select_dtypes(include=[np.number])
+    # Conversion milliers -> millions [cite: 133]
+    df = df / 1000
+    return df.ffill(axis=1)
 
-
-# --------------------------
-# Chargement et nettoyage des prix / total return index
-# --------------------------
 def load_prices():
-    """
-    Charge le total return index (mensuel), forward-fill, supprime les prix <0.5 comme missing
-    """
-    path = os.path.join(DATA_DIR, "DS_RI_T_USD_M_2025.xlsx")
-    prices = pd.read_excel(path, index_col=0)
+    df = pd.read_excel(os.path.join(DATA_DIR, "DS_RI_T_USD_M_2025.xlsx"), index_col='ISIN')
+    cols_to_drop = [c for c in df.columns if 'NAME' in str(c).upper()]
+    df = df.drop(columns=cols_to_drop)
+    df = df.apply(pd.to_numeric, errors='coerce')
+    df.columns = pd.to_datetime(df.columns, errors='coerce')
+    df = df.loc[:, df.columns.notna()]
     
-    # Conversion float
-    prices = force_numeric(prices)
-    
-    # Traitement low prices (<0.5) → NaN
-    prices[prices < 0.5] = pd.NA
-    
-    # Forward-fill missing values entre 2 colonnes
-    prices = prices.ffill(axis=1)
-    
-    # Conversion des colonnes en datetime pour faciliter slicing
-    prices.columns = pd.to_datetime(prices.columns, errors='coerce')
-    
-    return prices
+    # Règle : traiter prix < 0.5 comme manquants [cite: 73]
+    df[df < 0.5] = np.nan
+    return df.ffill(axis=1)
 
-
-# --------------------------
-# Filtrage des firmes avec prix stales
-# --------------------------
 def filter_stale_prices(prices_df, threshold=0.5, start_year=2004, end_year=2013):
-    """
-    Exclut les firmes dont >50% des retours mensuels sont = 0 sur la fenêtre 10 ans.
-    """
-    # Sélection des colonnes dans la fenêtre de 10 ans
     mask = (prices_df.columns.year >= start_year) & (prices_df.columns.year <= end_year)
-    prices_window = prices_df.loc[:, mask]
+    window = prices_df.loc[:, mask]
     
-    # Calcul des retours mensuels
-    returns = prices_window.pct_change(axis=1)
-    
-    # Proportion de retours nuls
+    if window.empty:
+        return prices_df
+        
+    returns = window.pct_change(axis=1, fill_method=None)
+    # Règle : proportion de mois avec retour = 0 [cite: 80]
     prop_zero = (returns == 0).sum(axis=1) / returns.shape[1]
     
-    # Filtre : garder firmes avec proportion ≤ threshold
-    filtered = prices_df.loc[prop_zero <= threshold, :]
-    return filtered
+    filtered_df = prices_df.loc[prop_zero <= threshold]
+    print(f"📊 [Filtre Liquidité] : {len(prices_df)} entreprises -> {len(filtered_df)} (Stale prices < {threshold*100}%)")
+    return filtered_df
 
+def clean_all(region="AMER"):
+    print(f"--- Démarrage du nettoyage (Période d'initialisation : 2004-2013) ---")
+    
+    static = load_static(region)
+    co2 = load_CO2()
+    rev = load_rev()
+    prices = load_prices()
+    
+    # 1. Intersection (Données communes)
+    common_isins = static.index.intersection(prices.index)\
+                               .intersection(co2.index)\
+                               .intersection(rev.index)
+    print(f"📊 [Intersection] : {len(common_isins)} entreprises présentes dans tous les fichiers")
+    
+    # 2. Données carbone obligatoires 
+    # Supprimer les ISIN qui n'ont AUCUNE donnée carbone sur toute la période
+    has_carbon_df = co2.loc[common_isins].dropna(how='all')
+    print(f"📊 [Filtre Carbone] : {len(common_isins)} -> {len(has_carbon_df)} avec au moins une donnée CO2")
+    
+    # 3. Liquidité
+    prices_filtered = filter_stale_prices(prices.loc[has_carbon_df.index])
+    final_isins = prices_filtered.index
+    
+    print(f"✅ Nettoyage terminé. Univers final : {len(final_isins)} entreprises.")
+    
+    # Export Excel multi-onglets pour tes vérifs
+    output_path = os.path.join(DATA_DIR, "cleaned", "SAAM_Data_Cleaned.xlsx")
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    with pd.ExcelWriter(output_path, engine='openpyxl') as writer:
+        static.loc[final_isins].to_excel(writer, sheet_name='Static')
+        co2.loc[final_isins].to_excel(writer, sheet_name='CO2_Emissions')
+        rev.loc[final_isins].to_excel(writer, sheet_name='Revenues')
+        prices_filtered.to_excel(writer, sheet_name='Prices_RI')
+    
+    return static.loc[final_isins], co2.loc[final_isins], rev.loc[final_isins], prices_filtered
 
-# --------------------------
-# Fonction qui nettoie et renvoie tout
-# --------------------------
-def clean_all(region="North America"):
-    """
-    Charge et nettoie toutes les données pour la Partie 1.
-    Retourne :
-    df_static, df_CO2, df_rev, df_prices
-    """
-    print("🚀 Début nettoyage des données Partie 1")
     
-    df_static = load_static(region)
-    df_CO2 = load_CO2()
-    df_rev = load_rev()
-    df_prices = load_prices()
-    
-    # Filtrage des firmes avec prix stales
-    df_prices_filtered = filter_stale_prices(df_prices)
-    
-    # On ne garde dans df_static que les firmes qui ont un prix valide après filtrage
-    df_static_filtered = df_static[df_static['ISIN'].isin(df_prices_filtered.index)]
-    
-    # On filtre également CO2 et rev pour avoir exactement le même set d'ISINs
-    df_CO2_filtered = df_CO2.loc[df_static_filtered['ISIN'], :]
-    df_rev_filtered = df_rev.loc[df_static_filtered['ISIN'], :]
-    
-    print("✅ Nettoyage terminé")
-    return df_static_filtered, df_CO2_filtered, df_rev_filtered, df_prices_filtered
