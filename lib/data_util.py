@@ -22,13 +22,11 @@ def load_CO2():
     s2 = s2.select_dtypes(include=[np.number])
     
     df_CO2 = s1.add(s2, fill_value=0)
-    # Règle : utiliser la valeur précédente si manquant [cite: 47]
     return df_CO2.ffill(axis=1)
 
 def load_rev():
     df = pd.read_excel(os.path.join(DATA_DIR, "DS_REV_Y_2025.xlsx"), index_col='ISIN')
     df = df.select_dtypes(include=[np.number])
-    # Conversion milliers -> millions [cite: 133]
     df = df / 1000
     return df.ffill(axis=1)
 
@@ -40,7 +38,6 @@ def load_prices():
     df.columns = pd.to_datetime(df.columns, errors='coerce')
     df = df.loc[:, df.columns.notna()]
     
-    # Règle : traiter prix < 0.5 comme manquants [cite: 73]
     df[df < 0.5] = np.nan
     return df.ffill(axis=1)
 
@@ -52,7 +49,6 @@ def filter_stale_prices(prices_df, threshold=0.5, start_year=2004, end_year=2013
         return prices_df
         
     returns = window.pct_change(axis=1, fill_method=None)
-    # Règle : proportion de mois avec retour = 0 [cite: 80]
     prop_zero = (returns == 0).sum(axis=1) / returns.shape[1]
     
     filtered_df = prices_df.loc[prop_zero <= threshold]
@@ -67,14 +63,13 @@ def clean_all(region="AMER"):
     rev = load_rev()
     prices = load_prices()
     
-    # 1. Intersection (Données communes)
+    # 1. Intersection
     common_isins = static.index.intersection(prices.index)\
                                .intersection(co2.index)\
                                .intersection(rev.index)
     print(f"📊 [Intersection] : {len(common_isins)} entreprises présentes dans tous les fichiers")
     
     # 2. Données carbone obligatoires 
-    # Supprimer les ISIN qui n'ont AUCUNE donnée carbone sur toute la période
     has_carbon_df = co2.loc[common_isins].dropna(how='all')
     print(f"📊 [Filtre Carbone] : {len(common_isins)} -> {len(has_carbon_df)} avec au moins une donnée CO2")
     
@@ -84,15 +79,7 @@ def clean_all(region="AMER"):
     
     print(f"✅ Nettoyage terminé. Univers final : {len(final_isins)} entreprises.")
     
-    # Export Excel multi-onglets pour tes vérifs
-    output_path = os.path.join(DATA_DIR, "cleaned", "SAAM_Data_Cleaned.xlsx")
-    os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    with pd.ExcelWriter(output_path, engine='openpyxl') as writer:
-        static.loc[final_isins].to_excel(writer, sheet_name='Static')
-        co2.loc[final_isins].to_excel(writer, sheet_name='CO2_Emissions')
-        rev.loc[final_isins].to_excel(writer, sheet_name='Revenues')
-        prices_filtered.to_excel(writer, sheet_name='Prices_RI')
+    # --- ON VIRE LE BLOC pd.ExcelWriter ICI POUR NE PLUS AVOIR DE DOUBLONS ---
     
+    # ON RENVOIE LES DONNÉES (C'est ce qui répare ton erreur de crash)
     return static.loc[final_isins], co2.loc[final_isins], rev.loc[final_isins], prices_filtered
-
-    
