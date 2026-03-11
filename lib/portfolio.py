@@ -21,21 +21,21 @@ def compute_returns(prices_df):
     return returns
 
 def get_initialization_moments(returns_df, start_year=2004, end_year=2013):
-    """
-    Estime la matrice de covariance (Sigma) sur la fenêtre d'initialisation.
-    """
-    # Sélection de la fenêtre 2004-2013
     mask = (returns_df.columns.year >= start_year) & (returns_df.columns.year <= end_year)
     window = returns_df.loc[:, mask]
     
-    # On enlève les lignes vides (firmes non listées sur cette période)
-    window = window.dropna(how='all')
+    # Étape CRUCIALE : On ne garde que les entreprises qui ont 
+    # des données sur TOUTE la fenêtre (ou presque)
+    # On supprime les lignes qui ont trop de NaNs
+    window = window.dropna(thresh=int(window.shape[1] * 0.8)) # 80% de données requises
     
-    # Calcul de la moyenne (mu) et de la matrice de covariance (Sigma)
-    mu = window.mean(axis=1)
     sigma = window.T.cov()
     
-    return mu, sigma
+    # Si après cov(), il reste des NaNs (titres qui ne cotent plus)
+    sigma = sigma.dropna(axis=0, how='all').dropna(axis=1, how='all')
+    sigma = sigma.fillna(0) # Sécurité ultime
+    
+    return None, sigma
 
 def optimize_min_variance(sigma):
     """
@@ -49,6 +49,22 @@ def optimize_min_variance(sigma):
     # 2. Fonction objectif : Variance du portefeuille (w' * Sigma * w)
     def portfolio_variance(weights):
         return weights.T @ sigma @ weights
+
+    constraints = ({'type': 'eq', 'fun': lambda x: np.sum(x) - 1})
+    bounds = tuple((0, 1) for _ in range(n))
+
+    # On ajoute 'tol' pour être moins rigide sur la précision extrême
+    result = minimize(portfolio_variance, init_guess, 
+                      method='SLSQP', 
+                      bounds=bounds, 
+                      constraints=constraints,
+                      tol=1e-6, 
+                      options={'maxiter': 1000})
+
+    if not result.success:
+        # Si ça échoue encore, on renvoie l'Equi-Poids par défaut pour ne pas crash
+        print(f"⚠️ Warning: L'optimisation a échoué ({result.message}). Passage en Equi-poids.")
+        return np.repeat(1/n, n)
 
     # 3. Contraintes : La somme des poids doit être égale à 1
     constraints = ({'type': 'eq', 'fun': lambda x: np.sum(x) - 1})
