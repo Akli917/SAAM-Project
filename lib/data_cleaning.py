@@ -28,7 +28,6 @@ revenue = pd.read_excel("../Data_2026/DS_REV_Y_2025.xlsx", skiprows=[1])
 static = pd.read_excel("../Data_2026/Static_2025.xlsx")
 rf_df = pd.read_excel("../Data_2026/Risk_Free_Rate_2025.xlsx")
 
-
 # ------------------------------------------------------------
 # 2. CONVERT DATASTREAM ERRORS TO NaN
 # ------------------------------------------------------------
@@ -42,7 +41,6 @@ prices_m.iloc[:,2:] = prices_m.iloc[:,2:].replace(datastream_errors, pd.NA)
 scope1.iloc[:,2:] = scope1.iloc[:,2:].replace(datastream_errors, pd.NA)
 scope2.iloc[:,2:] = scope2.iloc[:,2:].replace(datastream_errors, pd.NA)
 revenue.iloc[:,2:] = revenue.iloc[:,2:].replace(datastream_errors, pd.NA)
-
 
 # ------------------------------------------------------------
 # 3. CONVERT ALL DATA TO NUMERIC
@@ -63,7 +61,6 @@ scope2 = convert_numeric(scope2)
 
 revenue = convert_numeric(revenue)
 
-
 # ------------------------------------------------------------
 # 4. SELECT & FILTER NORTH AMERICA FIRMS
 # ------------------------------------------------------------
@@ -79,7 +76,6 @@ scope1 = filter_and_reset(scope1, isin_na)
 scope2 = filter_and_reset(scope2, isin_na)
 revenue = filter_and_reset(revenue, isin_na)
 mv_m = filter_and_reset(mv_m, isin_na)
-
 
 # ------------------------------------------------------------
 # 5. REMOVE FIRMS WITH FULLY MISSING ROWS
@@ -98,7 +94,6 @@ scope1 = scope1[valid_firms].reset_index(drop=True)
 scope2 = scope2[valid_firms].reset_index(drop=True)
 revenue = revenue[valid_firms].reset_index(drop=True)
 mv_m = mv_m[valid_firms].reset_index(drop=True)
-
 
 # ------------------------------------------------------------
 # 6. LOW PRICE RULE (< 0.5) & HANDLE MISSING VALUES
@@ -125,7 +120,6 @@ for i in range(prices.shape[0]):
 
 prices_m.iloc[:,2:] = prices
 
-
 # ------------------------------------------------------------
 # 7. STALE PRICES FILTER (10-YEAR WINDOW: 2004-2013)
 # ------------------------------------------------------------
@@ -150,7 +144,6 @@ mv_m = mv_m[valid_firms].reset_index(drop=True)
 
 print(f"📊 [Liquidity Filter]: Kept {valid_firms.sum()} firms.")
 
-
 # ------------------------------------------------------------
 # 8. FINAL CALCULATIONS (RETURNS & CO2)
 # ------------------------------------------------------------
@@ -168,7 +161,6 @@ returns = pd.concat([ids, returns_only], axis=1)
 co2_vals = scope1.iloc[:,2:] + scope2.iloc[:,2:]
 
 co2_total = pd.concat([scope1.iloc[:,:2], co2_vals], axis=1)
-
 
 # ------------------------------------------------------------
 # 9. SAVE CLEAN DATA
