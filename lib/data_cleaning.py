@@ -1,141 +1,438 @@
 # ============================================================
-# PART 1 — DATA CLEANING
-# ============================================================
 
+# PART 1 — DATA CLEANING
+
+# ===========================================================
 import pandas as pd
 import os
-import numpy as np
 
-# Updated destination folder as requested
-output_folder = "SAAM-Project\Data_cleaned_hatim"
+
+output_folder = "Data_cleaned_hatim"
 os.makedirs(output_folder, exist_ok=True)
 
+
+
 # ------------------------------------------------------------
-# 1. LOAD DATA (FIXED SKIPROWS & PATHS)
+
+# 1. LOAD DATA
+
 # ------------------------------------------------------------
-# We use skiprows=[1] to skip the error row ($$ER...) but keep Dates as headers.
+
+
+
 prices_m = pd.read_excel("Data_2026/DS_RI_T_USD_M_2025.xlsx", skiprows=[1])
+
 prices_y = pd.read_excel("Data_2026/DS_RI_T_USD_Y_2025.xlsx", skiprows=[1])
+
 mv_m = pd.read_excel("Data_2026/DS_MV_T_USD_M_2025.xlsx", skiprows=[1])
 mv_y = pd.read_excel("Data_2026/DS_MV_T_USD_Y_2025.xlsx", skiprows=[1])
+
+
+
 scope1 = pd.read_excel("Data_2026/DS_CO2_SCOPE_1_Y_2025.xlsx", skiprows=[1])
-scope2 = pd.read_excel("Data_2026/DS_CO2_SCOPE_2_Y_2025.xlsx", skiprows=[1])
+
+scope2 = pd.read_excel("Data_2026/DS_CO2_SCOPE_2_Y_2025.xlsx", skiprows=[1] )
+
+
+
 revenue = pd.read_excel("Data_2026/DS_REV_Y_2025.xlsx", skiprows=[1])
+
+
+
 static = pd.read_excel("Data_2026/Static_2025.xlsx")
-rf_df = pd.read_excel("Data_2026/Risk_Free_Rate_2025.xlsx")
+
+
+
+
 
 # ------------------------------------------------------------
+
 # 2. CONVERT DATASTREAM ERRORS TO NaN
+
 # ------------------------------------------------------------
+
+
+
 datastream_errors = [
-    "$$ER: E100,INVALID CODE OR EXPRESSION ENTERED",
-    "$$ER: 0904,NO DATA AVAILABLE"
+
+    "$SER: E100,INVALID CODE OR EXPRESSION ENTERED",
+    "$SER: 0904,NO DATA AVAILABLE",
+    "$$ER: E100,INVALID CODE OR EXPRESSION ENTERED", 
 ]
 
+
+
 prices_m.iloc[:,2:] = prices_m.iloc[:,2:].replace(datastream_errors, pd.NA)
+
 scope1.iloc[:,2:] = scope1.iloc[:,2:].replace(datastream_errors, pd.NA)
+
 scope2.iloc[:,2:] = scope2.iloc[:,2:].replace(datastream_errors, pd.NA)
+
 revenue.iloc[:,2:] = revenue.iloc[:,2:].replace(datastream_errors, pd.NA)
 
+
+
+
+
 # ------------------------------------------------------------
+
 # 3. CONVERT ALL DATA TO NUMERIC
+
 # ------------------------------------------------------------
+
+
+
 def convert_numeric(df):
+
     numeric_part = df.iloc[:,2:].apply(pd.to_numeric, errors="coerce")
+
     return pd.concat([df.iloc[:,:2], numeric_part], axis=1)
 
+
+
 prices_m = convert_numeric(prices_m)
+
 prices_y = convert_numeric(prices_y)
+
+
+
 mv_m = convert_numeric(mv_m)
+
 mv_y = convert_numeric(mv_y)
+
+
+
 scope1 = convert_numeric(scope1)
+
 scope2 = convert_numeric(scope2)
+
+
+
 revenue = convert_numeric(revenue)
 
+
+
+
+
 # ------------------------------------------------------------
-# 4. SELECT & FILTER NORTH AMERICA FIRMS
+
+# 4. SELECT FIRMS FROM NORTH AMERICA
+
 # ------------------------------------------------------------
+
+
+
 north_america = static[static["Region"] == "AMER"]
+
+
+
+print("Firms in North America:", north_america.shape)
+
+
+
+
+
+# ------------------------------------------------------------
+
+# 5. KEEP ONLY NORTH AMERICA FIRMS
+
+# ------------------------------------------------------------
+
+
+
 isin_na = north_america["ISIN"]
 
-def filter_and_reset(df, isins):
-    return df[df.iloc[:,1].isin(isins)].reset_index(drop=True)
 
-prices_m = filter_and_reset(prices_m, isin_na)
-scope1 = filter_and_reset(scope1, isin_na)
-scope2 = filter_and_reset(scope2, isin_na)
-revenue = filter_and_reset(revenue, isin_na)
-mv_m = filter_and_reset(mv_m, isin_na)
+
+prices_m = prices_m[prices_m.iloc[:,1].isin(isin_na)]
+
+prices_y = prices_y[prices_y.iloc[:,1].isin(isin_na)]
+
+
+
+mv_m = mv_m[mv_m.iloc[:,1].isin(isin_na)]
+
+mv_y = mv_y[mv_y.iloc[:,1].isin(isin_na)]
+
+
+
+scope1 = scope1[scope1.iloc[:,1].isin(isin_na)]
+
+scope2 = scope2[scope2.iloc[:,1].isin(isin_na)]
+
+
+
+revenue = revenue[revenue.iloc[:,1].isin(isin_na)]
+
+
+
+print("Prices monthly:", prices_m.shape)
+
+print("Scope1:", scope1.shape)
+
+print("Scope2:", scope2.shape)
+
+print("Revenue:", revenue.shape)
+
+
+
+
 
 # ------------------------------------------------------------
-# 5. REMOVE FIRMS WITH ZERO PRICE DATA
-# ------------------------------------------------------------
-valid_mask = prices_m.iloc[:,2:].notna().any(axis=1)
 
-prices_m = prices_m[valid_mask].reset_index(drop=True)
-scope1 = scope1[valid_mask].reset_index(drop=True)
-scope2 = scope2[valid_mask].reset_index(drop=True)
-revenue = revenue[valid_mask].reset_index(drop=True)
-mv_m = mv_m[valid_mask].reset_index(drop=True)
+# 6. REMOVE FIRMS WITH NO PRICE DATA
 
 # ------------------------------------------------------------
-# 6. LOW PRICE RULE (< 0.5) & FFILL
+
+
+
+prices = prices_m.iloc[:,2:]
+
+
+
+valid_prices = prices.notna().any(axis=1)
+
+
+
+prices_m = prices_m[valid_prices]
+
+scope1 = scope1[valid_prices]
+
+scope2 = scope2[valid_prices]
+
+revenue = revenue[valid_prices]
+
+
+
+print("After removing firms with no prices:")
+
+print("Prices:", prices_m.shape)
+
+print("Scope1:", scope1.shape)
+
+print("Scope2:", scope2.shape)
+
+print("Revenue:", revenue.shape)
+
+
+
+
+
 # ------------------------------------------------------------
-prices_only = prices_m.iloc[:, 2:]
-prices_only[prices_only < 0.5] = np.nan
-prices_m.iloc[:, 2:] = prices_only
+
+# 7. LOW PRICE RULE
+
+# ------------------------------------------------------------
+
+
+
+prices = prices_m.iloc[:,2:]
+
+
+
+prices[prices < 0.5] = pd.NA
+
+
+
+prices_m.iloc[:,2:] = prices
+
+
+
+print("Low price cleaning applied")
+
+
+
+
+
+# ------------------------------------------------------------
+
+# 8. HANDLE MISSING VALUES
+
+# ------------------------------------------------------------
+
+
 
 prices_m.iloc[:,2:] = prices_m.iloc[:,2:].ffill(axis=1)
+
 scope1.iloc[:,2:] = scope1.iloc[:,2:].ffill(axis=1)
+
 scope2.iloc[:,2:] = scope2.iloc[:,2:].ffill(axis=1)
+
 revenue.iloc[:,2:] = revenue.iloc[:,2:].ffill(axis=1)
 
-# ------------------------------------------------------------
-# 7. STALE PRICES FILTER (10-YEAR WINDOW: 2004-2013)
-# ------------------------------------------------------------
-temp_prices = prices_m.copy()
-date_cols = pd.to_datetime(temp_prices.columns[2:], errors='coerce')
 
-# Mask for the liquidity testing period
-mask_2004_2013 = (date_cols >= "2004-01-01") & (date_cols <= "2013-12-31")
-window_data = temp_prices.iloc[:, 2:].iloc[:, mask_2004_2013]
 
-# Calculate returns in window to count zeros
-window_returns = window_data.pct_change(axis=1, fill_method=None)
-prop_zero = (window_returns == 0).sum(axis=1) / window_returns.shape[1]
+print("Missing values handled")
 
-valid_firms = prop_zero <= 0.5
 
-# Apply final liquidity filter
-prices_m = prices_m[valid_firms].reset_index(drop=True)
-scope1 = scope1[valid_firms].reset_index(drop=True)
-scope2 = scope2[valid_firms].reset_index(drop=True)
-revenue = revenue[valid_firms].reset_index(drop=True)
-mv_m = mv_m[valid_firms].reset_index(drop=True)
 
-print(f"📊 [Liquidity Filter]: Kept {valid_firms.sum()} firms.")
+
 
 # ------------------------------------------------------------
-# 8. FINAL CALCULATIONS (RETURNS & CO2)
-# ------------------------------------------------------------
-ids = prices_m.iloc[:, :2]
-returns_only = prices_m.iloc[:, 2:].pct_change(axis=1).iloc[:, 1:]
-returns = pd.concat([ids, returns_only], axis=1)
 
-co2_vals = scope1.iloc[:,2:] + scope2.iloc[:,2:]
-co2_total = pd.concat([scope1.iloc[:,:2], co2_vals], axis=1)
+# 9. COMPUTE MONTHLY RETURNS
 
 # ------------------------------------------------------------
-# 9. SAVE TO C:\Users\samid\SAAM-Project\Data_cleaned_hatim
+
+
+
+prices = prices_m.iloc[:,2:]
+
+
+
+returns = prices.pct_change(axis=1)
+
+
+
+returns = returns.iloc[:,1:]
+
+
+
+returns = pd.concat([prices_m.iloc[:,:2], returns], axis=1)
+
+
+
+print("Returns shape:", returns.shape)
+
+
+
+
+
 # ------------------------------------------------------------
-prices_m.to_csv(os.path.join(output_folder, "Prices_clean.csv"), index=False)
-returns.to_csv(os.path.join(output_folder, "Returns_clean.csv"), index=False)
-co2_total.to_csv(os.path.join(output_folder, "CO2_clean.csv"), index=False)
-revenue.to_csv(os.path.join(output_folder, "Revenue_clean.csv"), index=False)
-mv_m.to_csv(os.path.join(output_folder, "MV_monthly_clean.csv"), index=False)
 
-# Annualize Risk Free
-rf_df["RF_annual"] = (1 + rf_df.iloc[:,1])**12 - 1
-rf_df.to_excel(os.path.join(output_folder, "Risk_Free_Rate_annualized.xlsx"), index=False)
+# 10. STALE PRICES FILTER
 
-print(f"✅ Success! Files are in {output_folder}")
+# ------------------------------------------------------------
+
+
+
+returns_data = returns.iloc[:,2:]
+
+
+
+prop_zero = (returns_data == 0).sum(axis=1) / returns_data.shape[1]
+
+
+
+threshold = 0.5
+
+
+
+valid_firms = prop_zero <= threshold
+
+
+
+returns = returns[valid_firms]
+
+prices_m = prices_m[valid_firms]
+
+scope1 = scope1[valid_firms]
+
+scope2 = scope2[valid_firms]
+
+revenue = revenue[valid_firms]
+
+mv_m = mv_m[valid_firms]
+
+mv_y = mv_y[valid_firms]
+
+mv_m = mv_m[mv_m.iloc[:,1].isin(isin_na)][valid_firms]
+
+print(f"📊 [Stale price filter]: {len(prop_zero)} firms -> {valid_firms.sum()} firms (threshold = {threshold*100}%)")
+
+
+
+
+
+# ------------------------------------------------------------
+
+# 11. COMPUTE TOTAL CO2 EMISSIONS
+
+# ------------------------------------------------------------
+
+
+
+co2_total = scope1.iloc[:,2:] + scope2.iloc[:,2:]
+
+
+
+co2_total = pd.concat([scope1.iloc[:,:2], co2_total], axis=1)
+
+
+
+print("CO2 total shape:", co2_total.shape)
+
+
+
+
+
+# ------------------------------------------------------------
+
+# 12. SAVE CLEAN DATA
+
+# ------------------------------------------------------------
+
+
+
+prices_m.to_csv(f"{output_folder}/Prices_clean.csv", index=False)
+
+returns.to_csv(f"{output_folder}/Returns_clean.csv", index=False)
+
+co2_total.to_csv(f"{output_folder}/CO2_clean.csv", index=False)
+
+
+
+revenue.to_csv(f"{output_folder}/Revenue_clean.csv", index=False)
+
+mv_m.to_csv(f"{output_folder}/MV_monthly_clean.csv", index=False)
+
+mv_y.to_csv(f"{output_folder}/MV_yearly_clean.csv", index=False)
+
+
+
+print(f"Clean datasets saved in {output_folder}")
+
+
+
+# ------------------------------------------------------------
+
+# 13. Annualize risk-free rates
+
+# ------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
