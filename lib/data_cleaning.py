@@ -7,7 +7,7 @@ import os
 import numpy as np
 
 # Updated destination folder as requested
-output_folder = '../SAAM-Project/Data_cleaned_hatim'
+output_folder = r'C:\Users\samid\SAAM-Project\Data_cleaned_hatim'
 os.makedirs(output_folder, exist_ok=True)
 
 # ------------------------------------------------------------
@@ -119,8 +119,7 @@ print(f"📊 [Liquidity Filter]: Kept {valid_firms.sum()} firms.")
 # 8. FINAL CALCULATIONS (RETURNS & CO2)
 # ------------------------------------------------------------
 ids = prices_m.iloc[:, :2]
-# Adding fill_method=None tells Python exactly how to handle the empty spaces
-returns_only = prices_m.iloc[:, 2:].pct_change(axis=1, fill_method=None).iloc[:, 1:]
+returns_only = prices_m.iloc[:, 2:].pct_change(axis=1).iloc[:, 1:]
 returns = pd.concat([ids, returns_only], axis=1)
 
 co2_vals = scope1.iloc[:,2:] + scope2.iloc[:,2:]
