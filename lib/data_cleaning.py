@@ -7,22 +7,22 @@ import os
 import numpy as np
 
 # Updated destination folder as requested
-output_folder = r'C:\Users\samid\SAAM-Project\Data_cleaned_hatim'
+output_folder = "SAAM-Project\Data_cleaned_hatim"
 os.makedirs(output_folder, exist_ok=True)
 
 # ------------------------------------------------------------
 # 1. LOAD DATA (FIXED SKIPROWS & PATHS)
 # ------------------------------------------------------------
 # We use skiprows=[1] to skip the error row ($$ER...) but keep Dates as headers.
-prices_m = pd.read_excel("../Data_2026/DS_RI_T_USD_M_2025.xlsx", skiprows=[1])
-prices_y = pd.read_excel("../Data_2026/DS_RI_T_USD_Y_2025.xlsx", skiprows=[1])
-mv_m = pd.read_excel("../Data_2026/DS_MV_T_USD_M_2025.xlsx", skiprows=[1])
-mv_y = pd.read_excel("../Data_2026/DS_MV_T_USD_Y_2025.xlsx", skiprows=[1])
-scope1 = pd.read_excel("../Data_2026/DS_CO2_SCOPE_1_Y_2025.xlsx", skiprows=[1])
-scope2 = pd.read_excel("../Data_2026/DS_CO2_SCOPE_2_Y_2025.xlsx", skiprows=[1])
-revenue = pd.read_excel("../Data_2026/DS_REV_Y_2025.xlsx", skiprows=[1])
-static = pd.read_excel("../Data_2026/Static_2025.xlsx")
-rf_df = pd.read_excel("../Data_2026/Risk_Free_Rate_2025.xlsx")
+prices_m = pd.read_excel("Data_2026/DS_RI_T_USD_M_2025.xlsx", skiprows=[1])
+prices_y = pd.read_excel("Data_2026/DS_RI_T_USD_Y_2025.xlsx", skiprows=[1])
+mv_m = pd.read_excel("Data_2026/DS_MV_T_USD_M_2025.xlsx", skiprows=[1])
+mv_y = pd.read_excel("Data_2026/DS_MV_T_USD_Y_2025.xlsx", skiprows=[1])
+scope1 = pd.read_excel("Data_2026/DS_CO2_SCOPE_1_Y_2025.xlsx", skiprows=[1])
+scope2 = pd.read_excel("Data_2026/DS_CO2_SCOPE_2_Y_2025.xlsx", skiprows=[1])
+revenue = pd.read_excel("Data_2026/DS_REV_Y_2025.xlsx", skiprows=[1])
+static = pd.read_excel("Data_2026/Static_2025.xlsx")
+rf_df = pd.read_excel("Data_2026/Risk_Free_Rate_2025.xlsx")
 
 # ------------------------------------------------------------
 # 2. CONVERT DATASTREAM ERRORS TO NaN
