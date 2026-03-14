@@ -3,8 +3,8 @@ import numpy as np
 
 # 1. LOAD THE CLEANED DATA
 
-returns_df = pd.read_csv("Data_cleaned_hatim/Returns_clean.csv")
-co2_df = pd.read_csv("Data_cleaned_hatim/CO2_clean.csv")
+returns_df = pd.read_csvreturns_df = pd.read_csv("C:/Users/samid/SAAM-Project/Data_cleaned_hatim/Returns_clean.csv")
+co2_df = pd.read_csv("C:/Users/samid/SAAM-Project/Data_cleaned_hatim/CO2_clean.csv")
 
 # Set ISIN as index for easier alignment
 returns_df.set_index(returns_df.columns[1], inplace=True)
