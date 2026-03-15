@@ -75,5 +75,5 @@ for Y in years:
 
 print("\nMoments calculation complete.")
 
-
 ##Handling Missing Values: In the code above, I used .fillna(0) for the covariance calculation. In your report, you should justify if you chose to fill with 0, the mean, or if you used a pairwise covariance method.The "Carbon Driver": Note that by the rules in Section 3.1, you must also keep track of the carbon intensities ($CI$) of these specific firms for the next part of the project.Out-of-Sample Logic: This code ensures no "look-ahead bias" because at the end of 2013, we only use data from 2004-2013 to decide the weights for 2014#
+
