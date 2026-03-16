@@ -21,11 +21,16 @@ def load_co2():
     s1 = s1.select_dtypes(include=[np.number])
     s2 = s2.select_dtypes(include=[np.number])
 
+    # Supprimer index NaN
+    s1 = s1[s1.index.notna()]
+    s2 = s2[s2.index.notna()]
+
     common_cols = s1.columns.intersection(s2.columns)
     s1 = s1[common_cols]
     s2 = s2[common_cols]
 
     co2 = s1.add(s2, fill_value=0)
+
     both_nan = s1.isna() & s2.isna()
     co2[both_nan] = np.nan
 
@@ -34,6 +39,7 @@ def load_co2():
     print(f"   CO2 : {before - len(co2)} firmes supprimées (aucune donnée)")
 
     co2 = co2.ffill(axis=1)
+
     print(f"✅ CO2 (S1+S2) chargé : {co2.shape}")
     return co2
 
@@ -41,7 +47,11 @@ def load_co2():
 def load_revenue():
     df = pd.read_excel(os.path.join(DATA_DIR, "DS_REV_Y_2025.xlsx"), index_col='ISIN')
     df = df.select_dtypes(include=[np.number])
-
+    
+    # Supprimer index NaN
+    df = df[df.index.notna()]
+    
+    # Supprimer firmes sans aucune donnée
     before = len(df)
     df = df.dropna(how='all')
     print(f"   Revenue : {before - len(df)} firmes supprimées (aucune donnée)")
@@ -122,6 +132,12 @@ def clean_all(region="AMER"):
     mv_m   = load_mv_monthly()
     mv_y   = load_mv_annual()
 
+    print(f"CA dans static  : {'CA0585861085' in static.index}")
+    print(f"CA dans co2     : {'CA0585861085' in co2.index}")
+    print(f"CA dans rev     : {'CA0585861085' in rev.index}")
+    print(f"CA dans prices  : {'CA0585861085' in prices.index}")
+    print(f"CA dans mv_m    : {'CA0585861085' in mv_m.index}")
+
     # ── 1ère intersection : firmes présentes dans tous les datasets ──
     # rev.index n'a déjà plus les 7 firmes sans revenue (dropna dans load_revenue)
     # donc ces firmes sont naturellement exclues ici
@@ -159,6 +175,11 @@ def clean_all(region="AMER"):
     if len(common_final) < len(common):
         print(f"   2ème filtre : {len(common) - len(common_final)} firmes "
               f"supplémentaires supprimées (lignes vides résiduelles)")
+        
+    problematic = ['CA0585861085', 'CA09228F1036', 'CA11271J1075', 
+               'CA6979001089', 'CA74935Q1072', 'CA8676EP1086', 'US69047Q1022']
+    for isin in problematic:
+        print(f"{isin} dans common : {isin in common}")
 
     static_cl = static_cl.loc[common_final]
     prices_cl = prices_cl.loc[common_final]
@@ -184,10 +205,3 @@ def clean_all(region="AMER"):
     print(f"  MV annuel  : {mv_y_cl.shape}")
 
     return static_cl, co2_cl, rev_cl, prices_cl, mv_m_cl, mv_y_cl
-```
-
-**Un seul vrai changement** — la 2ème intersection à la fin de `clean_all()` :
-```
-Avant : prices_cl pouvait contenir des firmes absentes de rev → lignes vides dans Excel
-Après : 2ème filtre sur common_final garantit que les 4 datasets
-        sont parfaitement alignés avant l'export → zéro ligne vide

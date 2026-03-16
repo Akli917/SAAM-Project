@@ -85,13 +85,20 @@ def estimate_sigma(returns_df, firms, year_Y, window=10):
     """
     Estime la matrice de covariance sur la fenêtre de 10 ans
     précédant year_Y pour les firmes éligibles.
-    Régularisation diagonale pour garantir la semi-définie positivité.
+    Formule du cours : Sigma = (1/T) * sum (R_t - mu)(R_t - mu)'
+    (diviseur T, pas T-1 comme np.cov par défaut)
     """
     start = year_Y - window + 1
     mask  = ((returns_df.columns.year >= start) &
              (returns_df.columns.year <= year_Y))
-    R = returns_df.loc[firms, mask].fillna(0).values  # (N, T)
-    Sigma = np.cov(R) + np.eye(len(firms)) * 1e-8
+    R = returns_df.loc[firms, mask].fillna(0).values  # shape (N, T)
+
+    T = R.shape[1]
+    mu = R.mean(axis=1, keepdims=True)        # (N, 1)
+    R_centered = R - mu                        # (N, T)
+    Sigma = (R_centered @ R_centered.T) / T   # (N, N)
+    Sigma += np.eye(len(firms)) * 1e-8         # régularisation
+
     return Sigma
 
 
